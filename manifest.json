@@ -1,0 +1,19 @@
+{
+  "name": "マイポータル",
+  "short_name": "ポータル",
+  "description": "Gmail・カレンダー統合個人ポータル",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F7F4",
+  "theme_color": "#1A5C3A",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

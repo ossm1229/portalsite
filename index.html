@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>マイポータル</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1A5C3A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="マイポータル">
+  <link rel="apple-touch-icon" href="icon.svg">
+
+  <!-- Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- React + Babel -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <!-- Tweaks デフォルト値 -->
+  <script>
+    const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+      "variant": "modern",
+      "userName": ""
+    }/*EDITMODE-END*/;
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: #F8FAF9;
+      overscroll-behavior: none;
+    }
+
+    #root {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; }
+
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; }
+
+    input, button, textarea, select {
+      font-family: inherit;
+    }
+
+    @keyframes colonBlink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.15; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // ─────────────────────────────────────────────────────────────────────────
+    // tweaks-panel.jsx
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const __TWEAKS_STYLE = `
+      .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
+        max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+        transform:scale(var(--dc-inv-zoom,1));transform-origin:bottom right;
+        background:rgba(250,249,247,.78);color:#29261b;
+        -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+        border:.5px solid rgba(255,255,255,.6);border-radius:14px;
+        box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 40px rgba(0,0,0,.18);
+        font:11.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+      .twk-hd{display:flex;align-items:center;justify-content:space-between;
+        padding:10px 8px 10px 14px;cursor:move;user-select:none}
+      .twk-hd b{font-size:12px;font-weight:600;letter-spacing:.01em}
+      .twk-x{appearance:none;border:0;background:transparent;color:rgba(41,38,27,.55);
+        width:22px;height:22px;border-radius:6px;cursor:default;font-size:13px;line-height:1}
+      .twk-x:hover{background:rgba(0,0,0,.06);color:#29261b}
+      .twk-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;
+        overflow-y:auto;overflow-x:hidden;min-height:0;
+        scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+      .twk-body::-webkit-scrollbar{width:8px}
+      .twk-body::-webkit-scrollbar-track{background:transparent;margin:2px}
+      .twk-body::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:4px;
+        border:2px solid transparent;background-clip:content-box}
+      .twk-body::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.25);
+        border:2px solid transparent;background-clip:content-box}
+      .twk-row{display:flex;flex-direction:column;gap:5px}
+      .twk-row-h{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+      .twk-lbl{display:flex;justify-content:space-between;align-items:baseline;
+        color:rgba(41,38,27,.72)}
+      .twk-lbl>span:first-child{font-weight:500}
+      .twk-val{color:rgba(41,38,27,.5);font-variant-numeric:tabular-nums}
+      .twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+        color:rgba(41,38,27,.45);padding:10px 0 0}
+      .twk-sect:first-child{padding-top:0}
+      .twk-field{appearance:none;box-sizing:border-box;width:100%;min-width:0;height:26px;padding:0 8px;
+        border:.5px solid rgba(0,0,0,.1);border-radius:7px;
+        background:rgba(255,255,255,.6);color:inherit;font:inherit;outline:none}
+      .twk-field:focus{border-color:rgba(0,0,0,.25);background:rgba(255,255,255,.85)}
+      select.twk-field{padding-right:22px;
+        background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='rgba(0,0,0,.5)' d='M0 0h10L5 6z'/></svg>");
+        background-repeat:no-repeat;background-position:right 8px center}
+      .twk-slider{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:6px 0;
+        border-radius:999px;background:rgba(0,0,0,.12);outline:none}
+      .twk-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+        width:14px;height:14px;border-radius:50%;background:#fff;
+        border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+      .twk-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
+        background:#fff;border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+      .twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
+        background:rgba(0,0,0,.06);user-select:none}
+      .twk-seg-thumb{position:absolute;top:2px;bottom:2px;border-radius:6px;
+        background:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(0,0,0,.12);
+        transition:left .15s cubic-bezier(.3,.7,.4,1),width .15s}
+      .twk-seg.dragging .twk-seg-thumb{transition:none}
+      .twk-seg button{appearance:none;position:relative;z-index:1;flex:1;border:0;
+        background:transparent;color:inherit;font:inherit;font-weight:500;min-height:22px;
+        border-radius:6px;cursor:default;padding:4px 6px;line-height:1.2;
+        overflow-wrap:anywhere}
+      .twk-toggle{position:relative;width:32px;height:18px;border:0;border-radius:999px;
+        background:rgba(0,0,0,.15);transition:background .15s;cursor:default;padding:0}
+      .twk-toggle[data-on="1"]{background:#34c759}
+      .twk-toggle i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+        background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+      .twk-toggle[data-on="1"] i{transform:translateX(14px)}
+      .twk-num{display:flex;align-items:center;box-sizing:border-box;min-width:0;height:26px;padding:0 0 0 8px;
+        border:.5px solid rgba(0,0,0,.1);border-radius:7px;background:rgba(255,255,255,.6)}
+      .twk-num-lbl{font-weight:500;color:rgba(41,38,27,.6);cursor:ew-resize;
+        user-select:none;padding-right:8px}
+      .twk-num input{flex:1;min-width:0;height:100%;border:0;background:transparent;
+        font:inherit;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px 0 0;
+        outline:none;color:inherit;-moz-appearance:textfield}
+      .twk-num input::-webkit-inner-spin-button,.twk-num input::-webkit-outer-spin-button{
+        -webkit-appearance:none;margin:0}
+      .twk-num-unit{padding-right:8px;color:rgba(41,38,27,.45)}
+      .twk-btn{appearance:none;height:26px;padding:0 12px;border:0;border-radius:7px;
+        background:rgba(0,0,0,.78);color:#fff;font:inherit;font-weight:500;cursor:default}
+      .twk-btn:hover{background:rgba(0,0,0,.88)}
+      .twk-btn.secondary{background:rgba(0,0,0,.06);color:inherit}
+      .twk-btn.secondary:hover{background:rgba(0,0,0,.1)}
+      .twk-swatch{appearance:none;-webkit-appearance:none;width:56px;height:22px;
+        border:.5px solid rgba(0,0,0,.1);border-radius:6px;padding:0;cursor:default;
+        background:transparent;flex-shrink:0}
+      .twk-swatch::-webkit-color-swatch-wrapper{padding:0}
+      .twk-swatch::-webkit-color-swatch{border:0;border-radius:5.5px}
+      .twk-swatch::-moz-color-swatch{border:0;border-radius:5.5px}
+      .twk-chips{display:flex;gap:6px}
+      .twk-chip{position:relative;appearance:none;flex:1;min-width:0;height:46px;
+        padding:0;border:0;border-radius:6px;overflow:hidden;cursor:default;
+        box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06);
+        transition:transform .12s cubic-bezier(.3,.7,.4,1),box-shadow .12s}
+      .twk-chip:hover{transform:translateY(-1px);
+        box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.12)}
+      .twk-chip[data-on="1"]{box-shadow:0 0 0 1.5px rgba(0,0,0,.85),
+        0 2px 6px rgba(0,0,0,.15)}
+      .twk-chip>span{position:absolute;top:0;bottom:0;right:0;width:34%;
+        display:flex;flex-direction:column;box-shadow:-1px 0 0 rgba(0,0,0,.1)}
+      .twk-chip>span>i{flex:1;box-shadow:0 -1px 0 rgba(0,0,0,.1)}
+      .twk-chip>span>i:first-child{box-shadow:none}
+      .twk-chip svg{position:absolute;top:6px;left:6px;width:13px;height:13px;
+        filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+    `;
+
+    function useTweaks(defaults) {
+      const [values, setValues] = React.useState(defaults);
+      const setTweak = React.useCallback((keyOrEdits, val) => {
+        const edits = typeof keyOrEdits === 'object' && keyOrEdits !== null
+          ? keyOrEdits : { [keyOrEdits]: val };
+        setValues((prev) => ({ ...prev, ...edits }));
+        window.parent.postMessage({ type: '__edit_mode_set_keys', edits }, '*');
+        window.dispatchEvent(new CustomEvent('tweakchange', { detail: edits }));
+      }, []);
+      return [values, setTweak];
+    }
+
+    function TweaksPanel({ title = 'Tweaks', children }) {
+      const [open, setOpen] = React.useState(false);
+      const dragRef = React.useRef(null);
+      const offsetRef = React.useRef({ x: 16, y: 16 });
+      const PAD = 16;
+
+      const clampToViewport = React.useCallback(() => {
+        const panel = dragRef.current;
+        if (!panel) return;
+        const w = panel.offsetWidth, h = panel.offsetHeight;
+        const maxRight  = Math.max(PAD, window.innerWidth  - w - PAD);
+        const maxBottom = Math.max(PAD, window.innerHeight - h - PAD);
+        offsetRef.current = {
+          x: Math.min(maxRight,  Math.max(PAD, offsetRef.current.x)),
+          y: Math.min(maxBottom, Math.max(PAD, offsetRef.current.y)),
+        };
+        panel.style.right  = offsetRef.current.x + 'px';
+        panel.style.bottom = offsetRef.current.y + 'px';
+      }, []);
+
+      React.useEffect(() => {
+        if (!open) return;
+        clampToViewport();
+        if (typeof ResizeObserver === 'undefined') {
+          window.addEventListener('resize', clampToViewport);
+          return () => window.removeEventListener('resize', clampToViewport);
+        }
+        const ro = new ResizeObserver(clampToViewport);
+        ro.observe(document.documentElement);
+        return () => ro.disconnect();
+      }, [open, clampToViewport]);
+
+      React.useEffect(() => {
+        const onMsg = (e) => {
+          const t = e?.data?.type;
+          if (t === '__activate_edit_mode')   setOpen(true);
+          else if (t === '__deactivate_edit_mode') setOpen(false);
+        };
+        window.addEventListener('message', onMsg);
+        window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+        return () => window.removeEventListener('message', onMsg);
+      }, []);
+
+      const dismiss = () => {
+        setOpen(false);
+        window.parent.postMessage({ type: '__edit_mode_dismissed' }, '*');
+      };
+
+      const onDragStart = (e) => {
+        const panel = dragRef.current;
+        if (!panel) return;
+        const r = panel.getBoundingClientRect();
+        const sx = e.clientX, sy = e.clientY;
+        const startRight  = window.innerWidth  - r.right;
+        const startBottom = window.innerHeight - r.bottom;
+        const move = (ev) => {
+          offsetRef.current = {
+            x: startRight  - (ev.clientX - sx),
+            y: startBottom - (ev.clientY - sy),
+          };
+          clampToViewport();
+        };
+        const up = () => {
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', up);
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', up);
+      };
+
+      if (!open) return null;
+      return (
+        <>
+          <style>{__TWEAKS_STYLE}</style>
+          <div ref={dragRef} className="twk-panel" data-omelette-chrome=""
+               style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+            <div className="twk-hd" onMouseDown={onDragStart}>
+              <b>{title}</b>
+              <button className="twk-x" aria-label="Close tweaks"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={dismiss}>✕</button>
+            </div>
+            <div className="twk-body">{children}</div>
+          </div>
+        </>
+      );
+    }
+
+    function TweakSection({ label, title, children }) {
+      const text = title || label;
+      return (
+        <>
+          <div className="twk-sect">{text}</div>
+          {children}
+        </>
+      );
+    }
+
+    function TweakRow({ label, value, children, inline = false }) {
+      return (
+        <div className={inline ? 'twk-row twk-row-h' : 'twk-row'}>
+          <div className="twk-lbl">
+            <span>{label}</span>
+            {value != null && <span className="twk-val">{value}</span>}
+          </div>
+          {children}
+        </div>
+      );
+    }
+
+    function TweakSlider({ label, value, min = 0, max = 100, step = 1, unit = '', onChange }) {
+      return (
+        <TweakRow label={label} value={`${value}${unit}`}>
+          <input type="range" className="twk-slider" min={min} max={max} step={step}
+                 value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        </TweakRow>
+      );
+    }
+
+    function TweakToggle({ label, value, onChange }) {
+      return (
+        <div className="twk-row twk-row-h">
+          <div className="twk-lbl"><span>{label}</span></div>
+          <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+                  role="switch" aria-checked={!!value}
+                  onClick={() => onChange(!value)}><i /></button>
+        </div>
+      );
+    }
+
+    function TweakRadio({ label, value, options, onChange }) {
+      const trackRef = React.useRef(null);
+      const [dragging, setDragging] = React.useState(false);
+      const valueRef = React.useRef(value);
+      valueRef.current = value;
+
+      const labelLen = (o) => String(typeof o === 'object' ? o.label : o).length;
+      const maxLen = options.reduce((m, o) => Math.max(m, labelLen(o)), 0);
+      const fitsAsSegments = maxLen <= ({ 2: 16, 3: 10 }[options.length] ?? 0);
+      if (!fitsAsSegments) {
+        const resolve = (s) => {
+          const m = options.find((o) => String(typeof o === 'object' ? o.value : o) === s);
+          return m === undefined ? s : typeof m === 'object' ? m.value : m;
+        };
+        return <TweakSelect label={label} value={value} options={options}
+                            onChange={(s) => onChange(resolve(s))} />;
+      }
+      const opts = options.map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
+      const idx = Math.max(0, opts.findIndex((o) => o.value === value));
+      const n = opts.length;
+
+      const segAt = (clientX) => {
+        const r = trackRef.current.getBoundingClientRect();
+        const inner = r.width - 4;
+        const i = Math.floor(((clientX - r.left - 2) / inner) * n);
+        return opts[Math.max(0, Math.min(n - 1, i))].value;
+      };
+
+      const onPointerDown = (e) => {
+        setDragging(true);
+        const v0 = segAt(e.clientX);
+        if (v0 !== valueRef.current) onChange(v0);
+        const move = (ev) => {
+          if (!trackRef.current) return;
+          const v = segAt(ev.clientX);
+          if (v !== valueRef.current) onChange(v);
+        };
+        const up = () => {
+          setDragging(false);
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      };
+
+      return (
+        <TweakRow label={label}>
+          <div ref={trackRef} role="radiogroup" onPointerDown={onPointerDown}
+               className={dragging ? 'twk-seg dragging' : 'twk-seg'}>
+            <div className="twk-seg-thumb"
+                 style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`,
+                          width: `calc((100% - 4px) / ${n})` }} />
+            {opts.map((o) => (
+              <button key={o.value} type="button" role="radio" aria-checked={o.value === value}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </TweakRow>
+      );
+    }
+
+    function TweakSelect({ label, value, options, onChange }) {
+      return (
+        <TweakRow label={label}>
+          <select className="twk-field" value={value} onChange={(e) => onChange(e.target.value)}>
+            {options.map((o) => {
+              const v = typeof o === 'object' ? o.value : o;
+              const l = typeof o === 'object' ? o.label : o;
+              return <option key={v} value={v}>{l}</option>;
+            })}
+          </select>
+        </TweakRow>
+      );
+    }
+
+    function TweakText({ label, value, placeholder, onChange }) {
+      return (
+        <TweakRow label={label}>
+          <input className="twk-field" type="text" value={value} placeholder={placeholder}
+                 onChange={(e) => onChange(e.target.value)} />
+        </TweakRow>
+      );
+    }
+
+    function TweakNumber({ label, value, min, max, step = 1, unit = '', onChange }) {
+      const clamp = (n) => {
+        if (min != null && n < min) return min;
+        if (max != null && n > max) return max;
+        return n;
+      };
+      const startRef = React.useRef({ x: 0, val: 0 });
+      const onScrubStart = (e) => {
+        e.preventDefault();
+        startRef.current = { x: e.clientX, val: value };
+        const decimals = (String(step).split('.')[1] || '').length;
+        const move = (ev) => {
+          const dx = ev.clientX - startRef.current.x;
+          const raw = startRef.current.val + dx * step;
+          const snapped = Math.round(raw / step) * step;
+          onChange(clamp(Number(snapped.toFixed(decimals))));
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      };
+      return (
+        <div className="twk-num">
+          <span className="twk-num-lbl" onPointerDown={onScrubStart}>{label}</span>
+          <input type="number" value={value} min={min} max={max} step={step}
+                 onChange={(e) => onChange(clamp(Number(e.target.value)))} />
+          {unit && <span className="twk-num-unit">{unit}</span>}
+        </div>
+      );
+    }
+
+    function __twkIsLight(hex) {
+      const h = String(hex).replace('#', '');
+      const x = h.length === 3 ? h.replace(/./g, (c) => c + c) : h.padEnd(6, '0');
+      const n = parseInt(x.slice(0, 6), 16);
+      if (Number.isNaN(n)) return true;
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      return r * 299 + g * 587 + b * 114 > 148000;
+    }
+
+    const __TwkCheck = ({ light }) => (
+      <svg viewBox="0 0 14 14" aria-hidden="true">
+        <path d="M3 7.2 5.8 10 11 4.2" fill="none" strokeWidth="2.2"
+              strokeLinecap="round" strokeLinejoin="round"
+              stroke={light ? 'rgba(0,0,0,.78)' : '#fff'} />
+      </svg>
+    );
+
+    function TweakColor({ label, value, options, onChange }) {
+      if (!options || !options.length) {
+        return (
+          <div className="twk-row twk-row-h">
+            <div className="twk-lbl"><span>{label}</span></div>
+            <input type="color" className="twk-swatch" value={value}
+                   onChange={(e) => onChange(e.target.value)} />
+          </div>
+        );
+      }
+      const key = (o) => String(JSON.stringify(o)).toLowerCase();
+      const cur = key(value);
+      return (
+        <TweakRow label={label}>
+          <div className="twk-chips" role="radiogroup">
+            {options.map((o, i) => {
+              const colors = Array.isArray(o) ? o : [o];
+              const [hero, ...rest] = colors;
+              const sup = rest.slice(0, 4);
+              const on = key(o) === cur;
+              return (
+                <button key={i} type="button" className="twk-chip" role="radio"
+                        aria-checked={on} data-on={on ? '1' : '0'}
+                        aria-label={colors.join(', ')} title={colors.join(' · ')}
+                        style={{ background: hero }}
+                        onClick={() => onChange(o)}>
+                  {sup.length > 0 && (
+                    <span>{sup.map((c, j) => <i key={j} style={{ background: c }} />)}</span>
+                  )}
+                  {on && <__TwkCheck light={__twkIsLight(hero)} />}
+                </button>
+              );
+            })}
+          </div>
+        </TweakRow>
+      );
+    }
+
+    function TweakButton({ label, onClick, secondary = false }) {
+      return (
+        <button type="button" className={secondary ? 'twk-btn secondary' : 'twk-btn'}
+                onClick={onClick}>{label}</button>
+      );
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // portal-widgets.jsx
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const getWeatherInfo = (code) => {
+      if (code === 0)  return { icon: '☀️', desc: '快晴' };
+      if (code <= 2)   return { icon: '🌤️', desc: '晴れ' };
+      if (code <= 3)   return { icon: '☁️', desc: '曇り' };
+      if (code <= 48)  return { icon: '🌫️', desc: '霧' };
+      if (code <= 55)  return { icon: '🌦️', desc: '霧雨' };
+      if (code <= 65)  return { icon: '🌧️', desc: '雨' };
+      if (code <= 75)  return { icon: '❄️', desc: '雪' };
+      if (code <= 82)  return { icon: '🌦️', desc: 'にわか雨' };
+      return { icon: '⛈️', desc: '雷雨' };
+    };
+
+    const MOCK_EMAILS = [
+      { id:'1', from:'田中 太郎',    fromShort:'田', subject:'来週の会議について',             preview:'お疲れ様です。来週月曜日の定例会議ですが、時間の変更をお願いしたく…', time:'10:23', unread:true,  avatarColor:'#4CAF82' },
+      { id:'2', from:'Amazon.co.jp', fromShort:'A', subject:'ご注文の発送通知 #123-4567890',   preview:'ご注文いただいた商品を発送しました。お届け予定日は明日です。',             time:'09:15', unread:true,  avatarColor:'#FF9800' },
+      { id:'3', from:'山田 花子',    fromShort:'山', subject:'Re: プロジェクト進捗レポート',    preview:'ご確認ありがとうございます。修正した資料を添付しておりますので…',             time:'昨日',  unread:false, avatarColor:'#9C27B0' },
+      { id:'4', from:'GitHub',       fromShort:'G', subject:'[review] feat/new-dashboard #42', preview:'nakamura-dev requested your review on Pull Request #42 in myorg/myrepo',    time:'昨日',  unread:false, avatarColor:'#24292F' },
+      { id:'5', from:'Notion',       fromShort:'N', subject:'本日のタスクリマインダー',          preview:'締め切りが近いタスクが3件あります。確認してください。',                       time:'昨日',  unread:false, avatarColor:'#4a4a4a' },
+    ];
+
+    const MOCK_TASKS = [
+      { id:'1', title:'Q2レポートを提出する',  done:false, due:'今日', urgent:true  },
+      { id:'2', title:'ランニング 30分',        done:false, due:'今日', urgent:false },
+      { id:'3', title:'Slackメッセージに返信', done:true,  due:null,   urgent:false },
+      { id:'4', title:'請求書の確認・承認',     done:false, due:'明日', urgent:false },
+      { id:'5', title:'図書館に本を返す',       done:false, due:'5/25', urgent:false },
+    ];
+
+    const buildMockEvents = () => {
+      const base = new Date();
+      const ds = (offset) => {
+        const d = new Date(base);
+        d.setDate(base.getDate() + offset);
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      };
+      return [
+        { id:'e1',  date:ds(0),  title:'チームスタンドアップ',  startHour:9,  startMin:0,  duration:30,  color:'#4CAF82' },
+        { id:'e2',  date:ds(0),  title:'デザインレビュー',       startHour:11, startMin:0,  duration:60,  color:'#2D7A4F' },
+        { id:'e3',  date:ds(0),  title:'1on1 with 田中さん',     startHour:15, startMin:0,  duration:30,  color:'#4CAF82' },
+        { id:'e4',  date:ds(0),  title:'週次定例',               startHour:17, startMin:0,  duration:60,  color:'#2D7A4F' },
+        { id:'e5',  date:ds(1),  title:'企画MTG',                startHour:10, startMin:0,  duration:60,  color:'#4CAF82' },
+        { id:'e6',  date:ds(1),  title:'面談',                   startHour:14, startMin:30, duration:30,  color:'#2D7A4F' },
+        { id:'e7',  date:ds(2),  title:'スプリントレビュー',     startHour:10, startMin:0,  duration:90,  color:'#4CAF82' },
+        { id:'e8',  date:ds(3),  title:'朝会',                   startHour:9,  startMin:0,  duration:30,  color:'#4CAF82' },
+        { id:'e9',  date:ds(3),  title:'ランチMTG',              startHour:12, startMin:0,  duration:60,  color:'#2D7A4F' },
+        { id:'e10', date:ds(4),  title:'全社定例',               startHour:16, startMin:0,  duration:60,  color:'#2D7A4F' },
+        { id:'e11', date:ds(-1), title:'振り返り',               startHour:11, startMin:0,  duration:60,  color:'#4CAF82' },
+        { id:'e12', date:ds(-1), title:'リリース作業',           startHour:15, startMin:0,  duration:120, color:'#2D7A4F' },
+      ];
+    };
+    const MOCK_EVENTS = buildMockEvents();
+
+    const getTheme = (variant) => variant === 'modern' ? {
+      bg:           '#F2F7F4',
+      cardBg:       '#FFFFFF',
+      cardBorder:   'none',
+      cardShadow:   '0 4px 24px rgba(0,0,0,0.09)',
+      cardRadius:   '20px',
+      primary:      '#1A5C3A',
+      primaryLight: '#D8EDE0',
+      accent:       '#30A060',
+      heroGrad:     'linear-gradient(148deg, #1A5C3A 0%, #2A7050 100%)',
+      secSize:      '0.95rem',
+      secWeight:    700,
+      secTransform: 'none',
+      secSpacing:   '0',
+      secColor:     '#111827',
+    } : {
+      bg:           '#F8FAF9',
+      cardBg:       '#FFFFFF',
+      cardBorder:   '1px solid #E2EDE5',
+      cardShadow:   '0 2px 8px rgba(0,0,0,0.04)',
+      cardRadius:   '16px',
+      primary:      '#2D7A4F',
+      primaryLight: '#E8F5EE',
+      accent:       '#48B07A',
+      heroGrad:     'linear-gradient(135deg, #2D7A4F 0%, #48B07A 100%)',
+      secSize:      '0.75rem',
+      secWeight:    600,
+      secTransform: 'uppercase',
+      secSpacing:   '0.07em',
+      secColor:     '#2D7A4F',
+    };
+
+    const ClockHeroWidget = ({ variant, weatherData, locationName }) => {
+      const [now, setNow] = React.useState(new Date());
+      const [tick, setTick] = React.useState(true);
+      React.useEffect(() => {
+        const id = setInterval(() => { setNow(new Date()); setTick(v => !v); }, 1000);
+        return () => clearInterval(id);
+      }, []);
+
+      const t = getTheme(variant);
+      const days = ['日','月','火','水','木','金','土'];
+      const hh = String(now.getHours()).padStart(2,'0');
+      const mm = String(now.getMinutes()).padStart(2,'0');
+
+      return (
+        <div style={{ background:t.heroGrad, borderRadius:t.cardRadius, padding:'32px 24px 24px', color:'#fff', marginBottom:'16px', position:'relative', overflow:'hidden' }}>
+          <div style={{ position:'absolute', top:-50, right:-30,  width:180, height:180, borderRadius:'50%', background:'rgba(255,255,255,0.07)' }} />
+          <div style={{ position:'absolute', bottom:-60, right:50, width:120, height:120, borderRadius:'50%', background:'rgba(255,255,255,0.04)' }} />
+          <div style={{ position:'relative', zIndex:1 }}>
+            <div style={{ fontSize:'4.2rem', fontWeight:200, letterSpacing:'-3px', lineHeight:1, marginBottom:'6px' }}>
+              {hh}<span style={{ opacity: tick ? 1 : 0.2, transition:'opacity 0.12s' }}>:</span>{mm}
+            </div>
+            <div style={{ fontSize:'0.9rem', opacity:0.85, marginBottom:'16px' }}>
+              {now.getFullYear()}年{now.getMonth()+1}月{now.getDate()}日（{days[now.getDay()]}）
+            </div>
+            {weatherData ? (
+              <div style={{ display:'flex', alignItems:'center', gap:'8px', background:'rgba(255,255,255,0.14)', borderRadius:'12px', padding:'9px 14px', fontSize:'0.85rem' }}>
+                <span style={{ fontSize:'1.3rem' }}>{weatherData.icon}</span>
+                <span style={{ opacity:0.9 }}>{locationName || '現在地'}</span>
+                <span style={{ marginLeft:'auto', fontSize:'1.05rem', fontWeight:600 }}>{weatherData.temp}°C</span>
+                <span style={{ opacity:0.75 }}>{weatherData.desc}</span>
+              </div>
+            ) : (
+              <div style={{ background:'rgba(255,255,255,0.1)', borderRadius:'12px', padding:'9px 14px', fontSize:'0.8rem', opacity:0.6 }}>天気を取得中…</div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const SectionHeader = ({ title, actionLabel, onAction, variant }) => {
+      const t = getTheme(variant);
+      return (
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:'10px', paddingLeft:'2px' }}>
+          <span style={{ fontSize:t.secSize, fontWeight:t.secWeight, textTransform:t.secTransform, letterSpacing:t.secSpacing, color:t.secColor }}>
+            {title}
+          </span>
+          {actionLabel && (
+            <button onClick={onAction} style={{ border:'none', background:'none', fontSize:'0.77rem', color:t.primary, cursor:'pointer', opacity:0.8, fontFamily:'inherit', padding:'2px 4px' }}>
+              {actionLabel}
+            </button>
+          )}
+        </div>
+      );
+    };
+
+    const PortalCard = ({ children, variant, style }) => {
+      const t = getTheme(variant);
+      return (
+        <div style={{ background:t.cardBg, borderRadius:t.cardRadius, border:t.cardBorder, boxShadow:t.cardShadow, marginBottom:'16px', overflow:'hidden', ...style }}>
+          {children}
+        </div>
+      );
+    };
+
+    const MailWidget = ({ emails, variant }) => {
+      const items = emails || MOCK_EMAILS;
+      const unread = items.filter(e => e.unread).length;
+      const [hovered, setHovered] = React.useState(null);
+      const t = getTheme(variant);
+
+      return (
+        <div>
+          <SectionHeader title={`受信トレイ${unread > 0 ? ` (${unread})` : ''}`} actionLabel="Gmailで開く →" onAction={() => window.open('https://mail.google.com','_blank')} variant={variant} />
+          <PortalCard variant={variant}>
+            {items.map((em, i) => (
+              <div key={em.id}
+                onMouseEnter={() => setHovered(em.id)}
+                onMouseLeave={() => setHovered(null)}
+                style={{ display:'flex', alignItems:'flex-start', gap:'12px', padding:'14px 16px', borderBottom: i < items.length-1 ? '1px solid #F3F4F6' : 'none', background: hovered===em.id ? '#F9FAFB' : 'transparent', cursor:'pointer', transition:'background 0.15s' }}>
+                <div style={{ width:'38px', height:'38px', borderRadius:'50%', background:em.avatarColor, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:'0.875rem', fontWeight:600, color:'#fff' }}>
+                  {em.fromShort}
+                </div>
+                <div style={{ flex:1, minWidth:0 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'2px' }}>
+                    <span style={{ fontSize:'0.875rem', fontWeight:em.unread?600:400, color:'#111827', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:'180px' }}>{em.from}</span>
+                    <span style={{ fontSize:'0.72rem', color:'#9CA3AF', flexShrink:0, marginLeft:'8px' }}>{em.time}</span>
+                  </div>
+                  <div style={{ fontSize:'0.8rem', fontWeight:em.unread?500:400, color:em.unread?'#111827':'#6B7280', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', marginBottom:'2px' }}>{em.subject}</div>
+                  <div style={{ fontSize:'0.72rem', color:'#9CA3AF', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{em.preview}</div>
+                </div>
+                {em.unread && <div style={{ width:'8px', height:'8px', borderRadius:'50%', background:t.primary, flexShrink:0, marginTop:'8px' }} />}
+              </div>
+            ))}
+          </PortalCard>
+        </div>
+      );
+    };
+
+    const CalendarTodayWidget = ({ events, variant }) => {
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      const items = (events || MOCK_EVENTS)
+        .filter(e => e.date === todayStr)
+        .sort((a,b) => (a.startHour*60+a.startMin) - (b.startHour*60+b.startMin));
+      const nowMins = today.getHours()*60 + today.getMinutes();
+
+      return (
+        <div>
+          <SectionHeader title="今日の予定" actionLabel="カレンダーで開く →" onAction={() => window.open('https://calendar.google.com','_blank')} variant={variant} />
+          <PortalCard variant={variant}>
+            {items.length === 0
+              ? <div style={{ padding:'24px 16px', textAlign:'center', color:'#9CA3AF', fontSize:'0.875rem' }}>今日の予定はありません 🎉</div>
+              : items.map((ev, i) => {
+                  const evMins = ev.startHour*60+ev.startMin;
+                  const isPast = evMins + ev.duration < nowMins;
+                  const isNow  = evMins <= nowMins && nowMins < evMins + ev.duration;
+                  return (
+                    <div key={ev.id} style={{ display:'flex', alignItems:'flex-start', gap:'12px', padding:'12px 16px', borderBottom: i < items.length-1 ? '1px solid #F3F4F6' : 'none', opacity: isPast ? 0.4 : 1 }}>
+                      <span style={{ fontSize:'0.75rem', color:'#6B7280', minWidth:'40px', fontWeight:500, paddingTop:'2px' }}>
+                        {String(ev.startHour).padStart(2,'0')}:{String(ev.startMin).padStart(2,'0')}
+                      </span>
+                      <div style={{ width:'3px', borderRadius:'2px', background: isPast ? '#E5E7EB' : ev.color, alignSelf:'stretch', flexShrink:0 }} />
+                      <div style={{ flex:1 }}>
+                        <div style={{ fontSize:'0.875rem', fontWeight:isNow?600:400, color:isNow?'#111827':'#374151' }}>{ev.title}</div>
+                        <div style={{ fontSize:'0.72rem', color:'#9CA3AF' }}>{ev.duration}分</div>
+                      </div>
+                      {isNow && <span style={{ background:ev.color+'22', color:ev.color, fontSize:'0.68rem', fontWeight:700, padding:'2px 8px', borderRadius:'10px', alignSelf:'center', flexShrink:0 }}>進行中</span>}
+                    </div>
+                  );
+                })
+            }
+          </PortalCard>
+        </div>
+      );
+    };
+
+    const CalendarWeekWidget = ({ events, variant }) => {
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      const dow = today.getDay();
+      const mondayOffset = dow === 0 ? -6 : 1 - dow;
+      const weekDays = Array.from({length:7}, (_,i) => {
+        const d = new Date(today);
+        d.setDate(today.getDate() + mondayOffset + i);
+        return d;
+      });
+      const labels = ['月','火','水','木','金','土','日'];
+      const allEvents = events || MOCK_EVENTS;
+      const eventsOn = (d) => {
+        const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        return allEvents.filter(e => e.date === ds);
+      };
+      const t = getTheme(variant);
+
+      return (
+        <div>
+          <SectionHeader title="週間カレンダー" variant={variant} />
+          <PortalCard variant={variant} style={{ padding:'16px 10px' }}>
+            <div style={{ display:'flex', gap:'2px' }}>
+              {weekDays.map((d, i) => {
+                const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                const isToday = ds === todayStr;
+                const evs = eventsOn(d);
+                const isSat = i===5, isSun = i===6;
+                return (
+                  <div key={i} style={{ flex:1, textAlign:'center' }}>
+                    <div style={{ fontSize:'0.67rem', fontWeight:500, color: isSun?'#EF4444':isSat?'#3B82F6':'#6B7280', marginBottom:'6px' }}>{labels[i]}</div>
+                    <div style={{ width:'30px', height:'30px', borderRadius:'50%', background: isToday ? t.primary : 'transparent', color: isToday ? '#fff' : (isSun?'#EF4444':isSat?'#3B82F6':'#111827'), fontSize:'0.78rem', fontWeight:isToday?600:400, display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 8px' }}>
+                      {d.getDate()}
+                    </div>
+                    <div style={{ display:'flex', flexDirection:'column', gap:'3px', alignItems:'center' }}>
+                      {evs.slice(0,3).map((ev,j) => (
+                        <div key={j} style={{ width:'80%', maxWidth:'32px', height:'4px', borderRadius:'2px', background:ev.color, opacity:0.85 }} />
+                      ))}
+                      {evs.length > 3 && <span style={{ fontSize:'0.58rem', color:'#9CA3AF' }}>+{evs.length-3}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </PortalCard>
+        </div>
+      );
+    };
+
+    const TaskItem = ({ task, onToggle, isLast }) => (
+      <div onClick={onToggle} style={{ display:'flex', alignItems:'center', gap:'12px', padding:'12px 16px', borderBottom:isLast?'none':'1px solid #F3F4F6', cursor:'pointer' }}>
+        <div style={{ width:'20px', height:'20px', borderRadius:'50%', border:task.done?'none':'2px solid #D1D5DB', background:task.done?'#2D7A4F':'transparent', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, transition:'all 0.2s' }}>
+          {task.done && <span style={{ color:'#fff', fontSize:'0.6rem', fontWeight:700 }}>✓</span>}
+        </div>
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:'0.875rem', color:task.done?'#9CA3AF':'#111827', textDecoration:task.done?'line-through':'none', transition:'color 0.2s' }}>{task.title}</div>
+          {task.due && !task.done && <div style={{ fontSize:'0.7rem', color:task.urgent?'#EF4444':'#9CA3AF', marginTop:'2px' }}>{task.due}</div>}
+        </div>
+        {task.urgent && !task.done && <div style={{ width:'6px', height:'6px', borderRadius:'50%', background:'#EF4444', flexShrink:0 }} />}
+      </div>
+    );
+
+    const TasksWidget = ({ tasks: initialTasks, variant }) => {
+      const [tasks, setTasks] = React.useState(initialTasks || MOCK_TASKS);
+      const [adding, setAdding] = React.useState(false);
+      const [newTitle, setNewTitle] = React.useState('');
+      React.useEffect(() => { if (initialTasks) setTasks(initialTasks); }, [initialTasks]);
+
+      const toggle = (id) => setTasks(prev => prev.map(t => t.id===id ? {...t, done:!t.done} : t));
+      const addTask = () => {
+        if (!newTitle.trim()) return;
+        setTasks(prev => [...prev, { id:Date.now().toString(), title:newTitle.trim(), done:false, due:null, urgent:false }]);
+        setNewTitle(''); setAdding(false);
+      };
+
+      const pending = tasks.filter(t => !t.done);
+      const done    = tasks.filter(t =>  t.done);
+
+      return (
+        <div>
+          <SectionHeader title={`タスク (${pending.length}件)`} actionLabel="＋ 追加" onAction={() => setAdding(true)} variant={variant} />
+          <PortalCard variant={variant}>
+            {adding && (
+              <div style={{ display:'flex', gap:'8px', padding:'12px 16px', borderBottom:'1px solid #F3F4F6' }}>
+                <input autoFocus value={newTitle}
+                  onChange={e => setNewTitle(e.target.value)}
+                  onKeyDown={e => { if(e.key==='Enter') addTask(); if(e.key==='Escape') setAdding(false); }}
+                  placeholder="新しいタスクを入力…"
+                  style={{ flex:1, border:'none', outline:'none', fontSize:'0.875rem', color:'#111827', background:'transparent', fontFamily:'inherit' }} />
+                <button onClick={addTask} style={{ border:'none', background:'#2D7A4F', color:'#fff', borderRadius:'8px', padding:'4px 12px', fontSize:'0.8rem', cursor:'pointer', fontFamily:'inherit' }}>追加</button>
+              </div>
+            )}
+            {pending.map((t,i) => <TaskItem key={t.id} task={t} onToggle={() => toggle(t.id)} isLast={i===pending.length-1 && done.length===0} />)}
+            {done.length > 0 && (
+              <>
+                <div style={{ padding:'8px 16px 4px', fontSize:'0.67rem', color:'#9CA3AF', letterSpacing:'0.06em', textTransform:'uppercase', borderTop:pending.length>0?'1px solid #F3F4F6':'none' }}>完了</div>
+                {done.map((t,i) => <TaskItem key={t.id} task={t} onToggle={() => toggle(t.id)} isLast={i===done.length-1} />)}
+              </>
+            )}
+            {tasks.length === 0 && <div style={{ padding:'24px', textAlign:'center', color:'#9CA3AF', fontSize:'0.875rem' }}>タスクはありません 🎉</div>}
+          </PortalCard>
+        </div>
+      );
+    };
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // portal-app.jsx
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const IconGear = ({ size=18, color='#9CA3AF' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    );
+
+    const IconUser = ({ size=18, color='#9CA3AF' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+    );
+
+    const IconLink = ({ size=15, color='#2D7A4F' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+      </svg>
+    );
+
+    const IconLeaf = ({ size=36, color='white' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/>
+        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+      </svg>
+    );
+
+    const getGreeting = () => {
+      const h = new Date().getHours();
+      if (h < 12) return 'おはようございます';
+      if (h < 18) return 'こんにちは';
+      return 'こんばんは';
+    };
+
+    const ConnectBanner = ({ onConnect }) =>
+      <div onClick={onConnect} style={{ background:'#E8F5EE', borderRadius:'12px', padding:'11px 14px', display:'flex', alignItems:'center', gap:'10px', marginBottom:'16px', cursor:'pointer' }}>
+        <IconLink size={15} color="#2D7A4F" />
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:'0.8rem', fontWeight:600, color:'#1A5C3A' }}>Googleアカウントに接続</div>
+          <div style={{ fontSize:'0.72rem', color:'#4A9A6A', marginTop:'1px' }}>リアルタイムのGmail・カレンダーを表示</div>
+        </div>
+        <span style={{ fontSize:'0.9rem', color:'#2D7A4F', fontWeight:600 }}>→</span>
+      </div>;
+
+    const SetupScreen = ({ onSave, onBack }) => {
+      const [clientId, setClientId] = React.useState(() => localStorage.getItem('portal_client_id') || '');
+      const origin = window.location.origin;
+      const valid = clientId.trim().length > 0;
+
+      const handleSave = () => {
+        if (!valid) return;
+        localStorage.setItem('portal_client_id', clientId.trim());
+        onSave(clientId.trim());
+      };
+
+      const steps = [
+        'Google Cloud Console でプロジェクトを作成',
+        'Gmail API・Calendar API・Tasks API を有効化',
+        'OAuth 2.0クライアントID（Webアプリ）を作成',
+        `承認済みJSオリジンに「${origin}」を追加`,
+        '下のフィールドにクライアントIDを貼り付け',
+      ];
+
+      return (
+        <div style={{ minHeight:'100vh', background:'#F8FAF9', padding:'0 20px 40px' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:'12px', padding:'20px 0 24px' }}>
+            <button onClick={onBack} style={{ border:'none', background:'none', fontSize:'1.2rem', cursor:'pointer', padding:'0', lineHeight:1, color:'#374151' }}>←</button>
+            <span style={{ fontSize:'1.1rem', fontWeight:700, color:'#111827' }}>Google 接続設定</span>
+          </div>
+
+          <div style={{ background:'#fff', borderRadius:'20px', padding:'22px', boxShadow:'0 4px 20px rgba(0,0,0,0.07)', marginBottom:'14px' }}>
+            <p style={{ fontSize:'0.8rem', color:'#6B7280', margin:'0 0 20px', lineHeight:1.75 }}>
+              実際のGmail・カレンダーデータを表示するには、Google Cloud Console で OAuth 2.0クライアントIDを取得してください。
+            </p>
+            {steps.map((step, i) =>
+              <div key={i} style={{ display:'flex', gap:'10px', marginBottom:'12px', alignItems:'flex-start' }}>
+                <div style={{ width:'22px', height:'22px', borderRadius:'50%', background:'#E8F5EE', color:'#2D7A4F', fontSize:'0.72rem', fontWeight:700, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginTop:'1px' }}>{i+1}</div>
+                <span style={{ fontSize:'0.8rem', color:'#374151', lineHeight:1.6 }}>{step}</span>
+              </div>
+            )}
+
+            <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer"
+               style={{ display:'inline-block', fontSize:'0.78rem', color:'#2D7A4F', marginBottom:'20px', textDecoration:'none', borderBottom:'1px solid #4CAF82' }}>
+              Google Cloud Console を開く →
+            </a>
+
+            <input
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              placeholder="クライアントID (…apps.googleusercontent.com)"
+              style={{ width:'100%', padding:'12px 14px', border:'1.5px solid #E5E7EB', borderRadius:'12px', fontSize:'0.78rem', color:'#111827', outline:'none', boxSizing:'border-box', fontFamily:'monospace', transition:'border-color 0.2s' }}
+              onFocus={(e)  => e.target.style.borderColor = '#2D7A4F'}
+              onBlur={(e)   => e.target.style.borderColor = '#E5E7EB'} />
+
+            <button
+              onClick={handleSave}
+              disabled={!valid}
+              style={{ width:'100%', padding:'14px', background: valid ? 'linear-gradient(135deg,#2D7A4F,#48B07A)' : '#E5E7EB', color: valid ? '#fff' : '#9CA3AF', border:'none', borderRadius:'12px', fontSize:'0.9rem', fontWeight:600, cursor: valid ? 'pointer' : 'not-allowed', marginTop:'12px', fontFamily:'inherit', transition:'all 0.2s' }}>
+              設定してサインイン →
+            </button>
+          </div>
+
+          <button onClick={onBack} style={{ width:'100%', background:'none', border:'1.5px solid #E5E7EB', borderRadius:'12px', padding:'14px', fontSize:'0.875rem', color:'#6B7280', cursor:'pointer', fontFamily:'inherit' }}>
+            デモモードに戻る
+          </button>
+        </div>
+      );
+    };
+
+    const AuthScreen = ({ clientId, onAuth, onBack }) => {
+      const [loading, setLoading] = React.useState(false);
+      const [error, setError] = React.useState(null);
+      const tokenRef = React.useRef(null);
+
+      React.useEffect(() => {
+        if (!clientId) return;
+        const tryInit = () => {
+          if (!window.google?.accounts?.oauth2) { setTimeout(tryInit, 300); return; }
+          tokenRef.current = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: [
+              'https://www.googleapis.com/auth/gmail.readonly',
+              'https://www.googleapis.com/auth/calendar.readonly',
+              'https://www.googleapis.com/auth/tasks.readonly',
+              'https://www.googleapis.com/auth/userinfo.profile',
+            ].join(' '),
+            callback: (res) => {
+              if (res.error) { setError('認証エラー: ' + res.error); setLoading(false); return; }
+              const expiry = Date.now() + res.expires_in * 1000;
+              localStorage.setItem('portal_access_token', res.access_token);
+              localStorage.setItem('portal_token_expiry', String(expiry));
+              onAuth(res.access_token);
+            }
+          });
+        };
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = tryInit;
+        s.onerror = () => setError('Googleライブラリの読み込みに失敗しました');
+        document.head.appendChild(s);
+      }, [clientId]);
+
+      return (
+        <div style={{ minHeight:'100vh', background:'#F8FAF9', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'40px 24px' }}>
+          <div style={{ width:'72px', height:'72px', borderRadius:'20px', background:'linear-gradient(135deg,#2D7A4F,#48B07A)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:'24px' }}>
+            <IconLeaf size={36} color="white" />
+          </div>
+          <h1 style={{ fontSize:'1.5rem', fontWeight:700, color:'#111827', margin:'0 0 8px' }}>マイポータル</h1>
+          <p style={{ color:'#6B7280', fontSize:'0.875rem', margin:'0 0 40px', textAlign:'center', lineHeight:1.7 }}>Googleアカウントでサインインして<br />リアルタイムのデータを表示します</p>
+
+          <button
+            onClick={() => { setLoading(true); setError(null); tokenRef.current?.requestAccessToken(); }}
+            disabled={loading}
+            style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:'12px', background:'#fff', border:'1.5px solid #E5E7EB', borderRadius:'14px', padding:'14px 24px', fontSize:'0.95rem', fontWeight:500, color:'#111827', cursor: loading ? 'wait' : 'pointer', boxShadow:'0 2px 8px rgba(0,0,0,0.06)', fontFamily:'inherit', width:'100%', maxWidth:'320px', transition:'box-shadow 0.2s' }}
+            onMouseEnter={(e) => e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.1)'}
+            onMouseLeave={(e) => e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'}>
+            <svg width="20" height="20" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            {loading ? '認証中…' : 'Googleでサインイン'}
+          </button>
+
+          {error && (
+            <div style={{ marginTop:'16px', padding:'12px 16px', background:'#FEF2F2', borderRadius:'12px', color:'#991B1B', fontSize:'0.8rem', maxWidth:'320px', textAlign:'center' }}>
+              {error}
+            </div>
+          )}
+          <button onClick={onBack} style={{ background:'none', border:'none', color:'#9CA3AF', fontSize:'0.8rem', cursor:'pointer', marginTop:'24px', fontFamily:'inherit' }}>← 設定に戻る</button>
+        </div>
+      );
+    };
+
+    const Dashboard = ({ accessToken, isDemo, onConnectClick, onSignOut, variant, userName }) => {
+      const [emails,    setEmails]    = React.useState(null);
+      const [calEvents, setCalEvents] = React.useState(null);
+      const [tasks,     setTasks]     = React.useState(null);
+      const [weather,   setWeather]   = React.useState(null);
+      const [location,  setLocation]  = React.useState(null);
+      const [userInfo,  setUserInfo]  = React.useState(null);
+
+      const [editMode, setEditMode] = React.useState(false);
+      const [widgetOrder, setWidgetOrder] = React.useState(() => {
+        try {
+          const s = localStorage.getItem('portal_widget_order');
+          return s ? JSON.parse(s) : ['today', 'week', 'mail', 'tasks'];
+        } catch { return ['today', 'week', 'mail', 'tasks']; }
+      });
+      const dragId = React.useRef(null);
+      const dropId = React.useRef(null);
+
+      const saveOrder = (next) => {
+        localStorage.setItem('portal_widget_order', JSON.stringify(next));
+        setWidgetOrder(next);
+      };
+
+      const moveWidget = (id, dir) => {
+        const next = [...widgetOrder];
+        const i = next.indexOf(id), j = i + dir;
+        if (j < 0 || j >= next.length) return;
+        [next[i], next[j]] = [next[j], next[i]];
+        saveOrder(next);
+      };
+
+      const onDragStart = (id) => { dragId.current = id; };
+      const onDragOver  = (e, id) => { e.preventDefault(); dropId.current = id; };
+      const onDrop      = () => {
+        const from = dragId.current, to = dropId.current;
+        if (!from || from === to) { dragId.current = null; dropId.current = null; return; }
+        const next = [...widgetOrder];
+        const fi = next.indexOf(from), ti = next.indexOf(to);
+        next.splice(fi, 1); next.splice(ti, 0, from);
+        saveOrder(next);
+        dragId.current = null; dropId.current = null;
+      };
+
+      React.useEffect(() => {
+        navigator.geolocation?.getCurrentPosition(
+          async ({ coords: { latitude: lat, longitude: lon } }) => {
+            try {
+              const [wRes, gRes] = await Promise.all([
+                fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`),
+                fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=ja`),
+              ]);
+              const wj = await wRes.json();
+              const gj = await gRes.json();
+              const code = wj.current.weather_code;
+              const temp = Math.round(wj.current.temperature_2m);
+              setWeather({ ...getWeatherInfo(code), temp });
+              const addr = gj.address || {};
+              setLocation(addr.city || addr.town || addr.village || addr.county || '');
+            } catch { setWeather({ icon:'🌤️', desc:'晴れ', temp:'--' }); }
+          },
+          () => setWeather({ icon:'🌤️', desc:'晴れ', temp:'--' })
+        );
+      }, []);
+
+      React.useEffect(() => {
+        if (!accessToken) return;
+        const h = { Authorization: `Bearer ${accessToken}` };
+
+        fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: h })
+          .then(r => r.json()).then(setUserInfo).catch(() => {});
+
+        fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&labelIds=INBOX', { headers: h })
+          .then(r => r.json())
+          .then(async (data) => {
+            if (!data.messages) return;
+            const details = await Promise.all(
+              data.messages.map(m =>
+                fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From,Subject,Date`, { headers: h }).then(r => r.json())
+              )
+            );
+            setEmails(details.map(msg => {
+              const hdrs = {};
+              (msg.payload?.headers || []).forEach(h => { hdrs[h.name] = h.value; });
+              const raw = hdrs['From'] || '';
+              const fromName = raw.replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || raw;
+              const d = new Date(hdrs['Date']);
+              const isToday = d.toDateString() === new Date().toDateString();
+              return {
+                id: msg.id, from: fromName, fromShort: fromName.charAt(0).toUpperCase(),
+                subject: hdrs['Subject'] || '(件名なし)', preview: msg.snippet || '',
+                time: isToday
+                  ? `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+                  : `${d.getMonth()+1}/${d.getDate()}`,
+                unread: msg.labelIds?.includes('UNREAD') ?? false,
+                avatarColor: '#2D7A4F',
+              };
+            }));
+          }).catch(() => {});
+
+        const now = new Date();
+        const tMin = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+        const tMax = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7).toISOString();
+        fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${tMin}&timeMax=${tMax}&singleEvents=true&orderBy=startTime&maxResults=20`, { headers: h })
+          .then(r => r.json())
+          .then(data => {
+            if (!data.items) return;
+            setCalEvents(data.items.map(ev => {
+              const s = new Date(ev.start?.dateTime || ev.start?.date);
+              const e = new Date(ev.end?.dateTime || ev.end?.date);
+              const ds = `${s.getFullYear()}-${String(s.getMonth()+1).padStart(2,'0')}-${String(s.getDate()).padStart(2,'0')}`;
+              return { id:ev.id, title:ev.summary||'(タイトルなし)', date:ds, startHour:s.getHours(), startMin:s.getMinutes(), duration:Math.round((e-s)/60000), color:'#4CAF82' };
+            }));
+          }).catch(() => {});
+
+        fetch('https://tasks.googleapis.com/tasks/v1/lists/@default/tasks?showCompleted=false&maxResults=10', { headers: h })
+          .then(r => r.json())
+          .then(data => {
+            if (!data.items) return;
+            setTasks(data.items.map(t => ({
+              id: t.id, title: t.title, done: t.status === 'completed', urgent: false,
+              due: t.due ? new Date(t.due).toLocaleDateString('ja-JP', { month:'numeric', day:'numeric' }) : null,
+            })));
+          }).catch(() => {});
+      }, [accessToken]);
+
+      const t = getTheme(variant);
+      const displayName = userInfo?.name || userName || '';
+
+      return (
+        <div style={{ minHeight:'100vh', background:t.bg, paddingBottom:'48px' }}>
+          {/* ヘッダー */}
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'52px 20px 8px' }}>
+            <div>
+              <div style={{ fontSize:'0.73rem', color:'#9CA3AF', marginBottom:'1px' }}>{getGreeting()}</div>
+              <div style={{ fontSize:'1.05rem', fontWeight:700, color:'#111827' }}>
+                {displayName || 'マイポータル'}
+              </div>
+            </div>
+            <div style={{ display:'flex', gap:'6px', alignItems:'center' }}>
+              {editMode ? (
+                <button onClick={() => setEditMode(false)} style={{ border:'1.5px solid '+t.primary, background:t.primaryLight, color:t.primary, borderRadius:'8px', padding:'5px 12px', fontSize:'0.75rem', fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>完了</button>
+              ) : (
+                <button onClick={() => setEditMode(true)} style={{ border:'none', background:'none', color:'#9CA3AF', fontSize:'0.75rem', cursor:'pointer', fontFamily:'inherit', padding:'4px 2px' }}>並び替え</button>
+              )}
+              {isDemo && <span style={{ fontSize:'0.67rem', background:t.primaryLight, color:t.primary, padding:'3px 8px', borderRadius:'8px', fontWeight:600 }}>デモ</span>}
+              {userInfo?.picture
+                ? <img src={userInfo.picture} alt="" title="サインアウト" onClick={onSignOut} style={{ width:'34px', height:'34px', borderRadius:'50%', cursor:'pointer', border:'2px solid '+t.primaryLight }} />
+                : <button onClick={isDemo ? onConnectClick : onSignOut} style={{ border:'none', background:'none', cursor:'pointer', padding:'6px', lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center', borderRadius:'8px' }} title={isDemo ? '設定' : 'サインアウト'} data-comment-anchor="22b5264f6e-button-270-15">
+                    {isDemo ? <IconGear size={18} color="#9CA3AF" /> : <IconUser size={18} color="#9CA3AF" />}
+                  </button>
+              }
+            </div>
+          </div>
+
+          {/* コンテンツ */}
+          <div style={{ padding:'8px 20px 0' }}>
+            {isDemo && <ConnectBanner onConnect={onConnectClick} />}
+            <ClockHeroWidget variant={variant} weatherData={weather} locationName={location} />
+
+            {widgetOrder.map((id, i) => {
+              const widgetMap = {
+                today: <CalendarTodayWidget key="today" events={calEvents} variant={variant} />,
+                week:  <CalendarWeekWidget  key="week"  events={calEvents} variant={variant} />,
+                mail:  <MailWidget          key="mail"  emails={emails}    variant={variant} />,
+                tasks: <TasksWidget         key="tasks" tasks={tasks}      variant={variant} />,
+              };
+              const labels = { today:'今日の予定', week:'週間カレンダー', mail:'受信トレイ', tasks:'タスク' };
+              const isFirst = i === 0, isLast = i === widgetOrder.length - 1;
+              return (
+                <div key={id}
+                  draggable={editMode}
+                  onDragStart={() => onDragStart(id)}
+                  onDragOver={(e) => onDragOver(e, id)}
+                  onDrop={onDrop}
+                  style={{ transition:'opacity 0.15s', opacity:1 }}
+                >
+                  {editMode && (
+                    <div style={{ display:'flex', alignItems:'center', gap:'8px', marginBottom:'8px', paddingLeft:'2px', userSelect:'none' }}>
+                      <div style={{ color:'#C0C9C4', display:'flex', alignItems:'center', cursor:'grab' }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                          <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                          <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                        </svg>
+                      </div>
+                      <span style={{ fontSize:'0.78rem', fontWeight:500, color:'#374151', flex:1 }}>{labels[id]}</span>
+                      <div style={{ display:'flex', gap:'4px' }}>
+                        <button onClick={() => moveWidget(id, -1)} disabled={isFirst}
+                          style={{ border:'none', background: isFirst ? 'transparent' : t.primaryLight, color: isFirst ? '#D1D5DB' : t.primary, borderRadius:'6px', width:'26px', height:'26px', cursor: isFirst ? 'default' : 'pointer', fontSize:'0.85rem', display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'inherit', transition:'all 0.15s' }}>↑</button>
+                        <button onClick={() => moveWidget(id,  1)} disabled={isLast}
+                          style={{ border:'none', background: isLast  ? 'transparent' : t.primaryLight, color: isLast  ? '#D1D5DB' : t.primary, borderRadius:'6px', width:'26px', height:'26px', cursor: isLast  ? 'default' : 'pointer', fontSize:'0.85rem', display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'inherit', transition:'all 0.15s' }}>↓</button>
+                      </div>
+                    </div>
+                  )}
+                  {widgetMap[id]}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    };
+
+    const App = () => {
+      const [tweaks, setTweak] = useTweaks(TWEAK_DEFAULTS);
+      const [showTweaks, setShowTweaks] = React.useState(false);
+
+      const [screen, setScreen] = React.useState('dashboard');
+      const [clientId, setClientId] = React.useState(() => localStorage.getItem('portal_client_id'));
+      const [accessToken, setAccessToken] = React.useState(() => {
+        const tok = localStorage.getItem('portal_access_token');
+        const exp = localStorage.getItem('portal_token_expiry');
+        return tok && exp && Date.now() < parseInt(exp) ? tok : null;
+      });
+
+      React.useEffect(() => {
+        const saved = localStorage.getItem('portal_client_id');
+        const tok   = localStorage.getItem('portal_access_token');
+        const exp   = localStorage.getItem('portal_token_expiry');
+        if (saved && saved !== 'DEMO' && tok && exp && Date.now() < parseInt(exp)) {
+          setClientId(saved); setAccessToken(tok); setScreen('dashboard');
+        } else if (saved && saved !== 'DEMO' && !(tok && exp && Date.now() < parseInt(exp))) {
+          setClientId(saved); setScreen('auth');
+        }
+      }, []);
+
+      React.useEffect(() => {
+        const handler = (e) => {
+          if (e.data?.type === '__activate_edit_mode')   setShowTweaks(true);
+          if (e.data?.type === '__deactivate_edit_mode') setShowTweaks(false);
+        };
+        window.addEventListener('message', handler);
+        window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+        return () => window.removeEventListener('message', handler);
+      }, []);
+
+      const handleSetupSave = (id) => { setClientId(id); setScreen('auth'); };
+      const handleAuth = (token) => { setAccessToken(token); setScreen('dashboard'); };
+      const handleSignOut = () => {
+        ['portal_access_token', 'portal_token_expiry', 'portal_client_id'].forEach(k => localStorage.removeItem(k));
+        setAccessToken(null); setClientId(null); setScreen('dashboard');
+      };
+
+      return (
+        <>
+          {screen === 'dashboard' &&
+            <Dashboard
+              accessToken={accessToken}
+              isDemo={!accessToken}
+              onConnectClick={() => setScreen('setup')}
+              onSignOut={handleSignOut}
+              variant={tweaks.variant}
+              userName={tweaks.userName} />
+          }
+          {screen === 'setup' &&
+            <SetupScreen onSave={handleSetupSave} onBack={() => setScreen('dashboard')} />
+          }
+          {screen === 'auth' &&
+            <AuthScreen clientId={clientId} onAuth={handleAuth} onBack={() => setScreen('setup')} />
+          }
+
+          {showTweaks &&
+            <TweaksPanel onClose={() => { setShowTweaks(false); window.parent.postMessage({ type: '__edit_mode_dismissed' }, '*'); }}>
+              <TweakSection title="デザインバリエーション">
+                <TweakRadio
+                  label="スタイル"
+                  value={tweaks.variant}
+                  options={[{ label: 'さわやか', value: 'fresh' }, { label: 'モダン', value: 'modern' }]}
+                  onChange={(v) => setTweak('variant', v)} />
+              </TweakSection>
+              <TweakSection title="表示設定">
+                <TweakText
+                  label="表示名"
+                  value={tweaks.userName}
+                  onChange={(v) => setTweak('userName', v)} />
+              </TweakSection>
+            </TweaksPanel>
+          }
+        </>
+      );
+    };
+
+    const portalRoot = ReactDOM.createRoot(document.getElementById('root'));
+    portalRoot.render(<App />);
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
+</body>
+</html>
